@@ -93,6 +93,26 @@ button {
 .card .name { font-weight: 700; font-size: 1.0625rem; overflow-wrap: anywhere; }
 .card .meta { margin: .25rem 0 0; overflow-wrap: anywhere; }
 
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 3rem;
+  margin-top: .5rem;
+  padding-right: .75rem;
+  cursor: pointer;
+}
+.done input { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: var(--blue); }
+/* ป้ายสถานะ: ขอบอย่างเดียว ไม่ใช่ปุ่ม */
+.badge {
+  display: inline-block;
+  margin-top: .5rem;
+  padding: .125rem .5rem;
+  border: 2px solid var(--ink);
+  border-radius: .25rem;
+  font-weight: 700;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

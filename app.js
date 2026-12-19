@@ -1,6 +1,14 @@
 // app.js: การทำงานของหน้าจอ (ดู ARCHITECTURE.md)
 // อ่านฟอร์มและ localStorage → ส่งให้ core.js → บันทึกและวาดหน้าจอจากผลที่ได้ · ไม่มีกฎหรือสูตรในไฟล์นี้
-import { addStudent, parseStoredStudents, addSession, sessionsInWeek, parseStoredSessions } from './core.js';
+import {
+  addStudent,
+  parseStoredStudents,
+  addSession,
+  sessionsInWeek,
+  parseStoredSessions,
+  setDone,
+  remainingMinutes,
+} from './core.js';
 
 const STUDENTS_KEY = 'tutor-students';
 const SESSIONS_KEY = 'tutor-sessions';
@@ -53,17 +61,22 @@ function showPage() {
   }
 }
 
-function card(title, detail) {
-  const li = document.createElement('li');
-  li.className = 'card';
-  const name = document.createElement('div');
-  name.className = 'name';
-  name.textContent = title;
-  const meta = document.createElement('p');
-  meta.className = 'meta';
-  meta.textContent = detail;
-  li.append(name, meta);
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function card(title, detail, ...extra) {
+  const li = element('li', 'card');
+  li.append(element('div', 'name', title), element('p', 'meta', detail), ...extra);
   return li;
+}
+
+// ชั่วโมงสำหรับแสดงผล: นาที → ชั่วโมง ทศนิยม 1 ตำแหน่ง (390 → "6.5")
+function formatHours(minutes) {
+  return (minutes / 60).toFixed(1);
 }
 
 const dayLabel = new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -71,13 +84,25 @@ const dayLabel = new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numer
 function sessionCard(session) {
   const student = students.find((s) => s.id === session.studentId);
   const day = dayLabel.format(new Date(`${session.start.slice(0, 10)}T00:00`));
-  return card(student ? student.nickname : 'นักเรียนที่ถูกลบ', `${day} · ${session.start.slice(11)}–${session.end.slice(11)}`);
+  const done = element('label', 'done');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = session.done;
+  box.dataset.id = session.id;
+  box.disabled = Boolean(blocked);
+  done.append(box, ' สอนแล้ว');
+  return card(student ? student.nickname : 'นักเรียนที่ถูกลบ', `${day} · ${session.start.slice(11)}–${session.end.slice(11)}`, done);
+}
+
+function studentCard(student) {
+  const left = remainingMinutes(student, sessions);
+  const hours = element('p', 'meta', `เหลือ ${formatHours(left)} ชม. จาก ${student.packageHours} ชม.`);
+  const extra = left === 0 ? [hours, element('span', 'badge', 'แพ็กเกจหมด')] : [hours];
+  return card(student.nickname, `${student.subject} · ${student.rate} บาท/ชม.`, ...extra);
 }
 
 function renderStudents() {
-  $('student-list').replaceChildren(
-    ...students.map((s) => card(s.nickname, `${s.subject} · ${s.rate} บาท/ชม. · แพ็กเกจ ${s.packageHours} ชม.`)),
-  );
+  $('student-list').replaceChildren(...students.map(studentCard));
   $('students-empty').hidden = students.length > 0;
 }
 
@@ -159,6 +184,21 @@ function onSessionSubmit(event) {
   render();
 }
 
+function onDoneChange(event) {
+  const box = event.target;
+  if (blocked || box.type !== 'checkbox') return;
+  const result = setDone(sessions, box.dataset.id, box.checked);
+  if (!result.ok) {
+    box.checked = !box.checked;
+    $('session-status').textContent = result.error;
+    return;
+  }
+  sessions = result.value;
+  const saved = writeStorage(SESSIONS_KEY, sessions);
+  $('session-status').textContent = saved.ok ? '' : saved.error;
+  render();
+}
+
 // --- เริ่มต้น ---
 const loadedStudents = load(STUDENTS_KEY, parseStoredStudents);
 const loadedSessions = load(SESSIONS_KEY, parseStoredSessions);
@@ -169,6 +209,7 @@ if (failed.length) blocked = `${failed.join(' · ')} จึงยังไม่
 
 $('student-form').addEventListener('submit', onStudentSubmit);
 $('session-form').addEventListener('submit', onSessionSubmit);
+$('session-list').addEventListener('change', onDoneChange);
 window.addEventListener('hashchange', showPage);
 $('session-date').value = today();
 showPage();

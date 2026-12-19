@@ -201,6 +201,25 @@ export function sessionsInWeek(sessions, today) {
     .sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
 }
 
+// ระยะเวลาเป็นนาที คำนวณจาก start และ end ทุกครั้ง (ไม่เก็บไว้ ตาม rules.md S2)
+function durationMinutes(session) {
+  return minutesOf(session.end) - minutesOf(session.start);
+}
+
+// ติ๊กหรือติ๊กออกว่าสอนแล้ว · คืนรายการใหม่ ไม่แก้รายการเดิม
+export function setDone(sessions, id, done) {
+  if (!sessions.some((s) => s.id === id)) return { ok: false, error: 'ไม่พบ session นี้' };
+  return { ok: true, value: sessions.map((s) => (s.id === id ? { ...s, done } : s)) };
+}
+
+// ชั่วโมงคงเหลือเป็นนาที = แพ็กเกจ − ระยะเวลาของ session ที่สอนแล้วของนักเรียนคนนี้ · ไม่ต่ำกว่า 0 (เกณฑ์ข้อ 3)
+export function remainingMinutes(student, sessions) {
+  const taught = sessions
+    .filter((s) => s.studentId === student.id && s.done)
+    .reduce((sum, s) => sum + durationMinutes(s), 0);
+  return Math.max(0, student.packageHours * 60 - taught);
+}
+
 function isStoredSession(s) {
   if (s === null || typeof s !== 'object') return false;
   const start = minutesOf(s.start);
