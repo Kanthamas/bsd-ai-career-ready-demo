@@ -1,10 +1,12 @@
 // app.js: การทำงานของหน้าจอ (ดู ARCHITECTURE.md)
 // อ่านฟอร์มและ localStorage → ส่งให้ core.js → บันทึกและวาดหน้าจอจากผลที่ได้ · ไม่มีกฎหรือสูตรในไฟล์นี้
-import { addStudent, parseStoredStudents } from './core.js';
+import { addStudent, parseStoredStudents, addSession, sessionsInWeek, parseStoredSessions } from './core.js';
 
 const STUDENTS_KEY = 'tutor-students';
+const SESSIONS_KEY = 'tutor-sessions';
 const PAGES = ['home', 'students', 'summary'];
-const FIELDS = ['nickname', 'subject', 'rate', 'packageHours'];
+const STUDENT_FIELDS = ['nickname', 'subject', 'rate', 'packageHours'];
+const SESSION_FIELDS = ['studentId', 'date', 'start', 'end'];
 const $ = (id) => document.getElementById(id);
 
 // --- อ่านและบันทึก localStorage: ถ้าเบราว์เซอร์ไม่ยอม ให้บอกผู้ใช้ แทนที่แอปจะพัง ---
@@ -25,13 +27,20 @@ function writeStorage(key, value) {
   }
 }
 
-function loadStudents() {
-  const raw = readStorage(STUDENTS_KEY);
-  return raw.ok ? parseStoredStudents(raw.value) : raw;
+function load(key, parse) {
+  const raw = readStorage(key);
+  return raw.ok ? parse(raw.value) : raw;
+}
+
+// วันนี้ตามนาฬิกาของเครื่อง เป็น "2026-12-12"
+function today() {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 }
 
 // --- สถานะของหน้า ---
 let students = [];
+let sessions = [];
 let blocked = ''; // ถ้าอ่านข้อมูลเดิมไม่ได้ ห้ามบันทึกทับ
 
 // --- วาดหน้าจอ ---
@@ -44,62 +53,123 @@ function showPage() {
   }
 }
 
-function card(student) {
+function card(title, detail) {
   const li = document.createElement('li');
   li.className = 'card';
   const name = document.createElement('div');
   name.className = 'name';
-  name.textContent = student.nickname;
+  name.textContent = title;
   const meta = document.createElement('p');
   meta.className = 'meta';
-  meta.textContent = `${student.subject} · ${student.rate} บาท/ชม. · แพ็กเกจ ${student.packageHours} ชม.`;
+  meta.textContent = detail;
   li.append(name, meta);
   return li;
 }
 
-function renderStudents() {
-  $('student-list').replaceChildren(...students.map(card));
-  $('students-empty').hidden = students.length > 0;
-  $('load-error').hidden = !blocked;
-  $('load-error').textContent = blocked;
-  $('student-form').querySelector('button').disabled = Boolean(blocked);
+const dayLabel = new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numeric', month: 'short' });
+
+function sessionCard(session) {
+  const student = students.find((s) => s.id === session.studentId);
+  const day = dayLabel.format(new Date(`${session.start.slice(0, 10)}T00:00`));
+  return card(student ? student.nickname : 'นักเรียนที่ถูกลบ', `${day} · ${session.start.slice(11)}–${session.end.slice(11)}`);
 }
 
-function renderErrors(errors) {
-  for (const name of FIELDS) {
+function renderStudents() {
+  $('student-list').replaceChildren(
+    ...students.map((s) => card(s.nickname, `${s.subject} · ${s.rate} บาท/ชม. · แพ็กเกจ ${s.packageHours} ชม.`)),
+  );
+  $('students-empty').hidden = students.length > 0;
+}
+
+function renderHome() {
+  const select = $('session-studentId');
+  const chosen = select.value;
+  const options = students.map((s) => new Option(s.nickname, s.id));
+  select.replaceChildren(new Option('เลือกนักเรียน', ''), ...options);
+  select.value = students.some((s) => s.id === chosen) ? chosen : '';
+
+  const week = sessionsInWeek(sessions, today());
+  $('session-form').hidden = students.length === 0;
+  $('session-list').replaceChildren(...week.map(sessionCard));
+  $('home-empty').hidden = week.length > 0;
+  $('home-empty').textContent = students.length
+    ? 'ยังไม่มี session สัปดาห์นี้'
+    : 'ยังไม่มี session สัปดาห์นี้ เพิ่มนักเรียนก่อน แล้วเพิ่ม session';
+}
+
+function render() {
+  $('load-error').hidden = !blocked;
+  $('load-error').textContent = blocked;
+  for (const form of document.querySelectorAll('form')) form.querySelector('button').disabled = Boolean(blocked);
+  renderStudents();
+  renderHome();
+}
+
+// ข้อความเตือนใต้แต่ละช่อง · prefix คือคำนำหน้า id ของช่องในฟอร์มนั้น
+function renderErrors(fields, errors, prefix = '') {
+  for (const name of fields) {
     const message = errors[name] ?? '';
-    $(`${name}-error`).textContent = message;
-    $(`${name}-error`).hidden = !message;
-    $(name).setAttribute('aria-invalid', String(Boolean(message)));
+    $(`${prefix}${name}-error`).textContent = message;
+    $(`${prefix}${name}-error`).hidden = !message;
+    $(`${prefix}${name}`).setAttribute('aria-invalid', String(Boolean(message)));
   }
-  const first = FIELDS.find((name) => errors[name]);
-  if (first) $(first).focus();
+  const first = fields.find((name) => errors[name]);
+  if (first) $(`${prefix}${first}`).focus();
+}
+
+function formValues(form, fields) {
+  const data = new FormData(form);
+  return Object.fromEntries(fields.map((name) => [name, data.get(name)]));
 }
 
 // --- เหตุการณ์ ---
-function onSubmit(event) {
+function onStudentSubmit(event) {
   event.preventDefault();
   if (blocked) return;
-  const form = new FormData(event.target);
-  const result = addStudent(students, Object.fromEntries(FIELDS.map((name) => [name, form.get(name)])));
+  const result = addStudent(students, formValues(event.target, STUDENT_FIELDS));
+  renderErrors(STUDENT_FIELDS, result.ok ? {} : result.errors);
   if (!result.ok) {
-    renderErrors(result.errors);
     $('save-status').textContent = 'ยังไม่บันทึก แก้ช่องที่มีข้อความเตือนก่อน';
     return;
   }
-  renderErrors({});
   students = result.value;
   const saved = writeStorage(STUDENTS_KEY, students);
   $('save-status').textContent = saved.ok ? `เพิ่ม${students.at(-1).nickname}แล้ว` : saved.error;
   event.target.reset();
-  renderStudents();
+  render();
 }
 
-const loaded = loadStudents();
-if (loaded.ok) students = loaded.value;
-else blocked = `${loaded.error} จึงยังไม่บันทึกอะไรเพิ่ม เพื่อไม่เขียนทับข้อมูลเดิม`;
+function onSessionSubmit(event) {
+  event.preventDefault();
+  if (blocked) return;
+  const result = addSession(sessions, students, formValues(event.target, SESSION_FIELDS));
+  const errors = result.ok ? {} : result.errors;
+  renderErrors(SESSION_FIELDS, errors, 'session-');
+  $('session-clash').textContent = errors.clash ?? '';
+  $('session-clash').hidden = !errors.clash;
+  if (!result.ok) {
+    $('session-status').textContent = 'ยังไม่บันทึก';
+    return;
+  }
+  sessions = result.value;
+  const saved = writeStorage(SESSIONS_KEY, sessions);
+  $('session-status').textContent = saved.ok ? 'เพิ่ม session แล้ว' : saved.error;
+  event.target.reset();
+  $('session-date').value = today();
+  render();
+}
 
-$('student-form').addEventListener('submit', onSubmit);
+// --- เริ่มต้น ---
+const loadedStudents = load(STUDENTS_KEY, parseStoredStudents);
+const loadedSessions = load(SESSIONS_KEY, parseStoredSessions);
+if (loadedStudents.ok) students = loadedStudents.value;
+if (loadedSessions.ok) sessions = loadedSessions.value;
+const failed = [loadedStudents, loadedSessions].filter((r) => !r.ok).map((r) => r.error);
+if (failed.length) blocked = `${failed.join(' · ')} จึงยังไม่บันทึกอะไรเพิ่ม เพื่อไม่เขียนทับข้อมูลเดิม`;
+
+$('student-form').addEventListener('submit', onStudentSubmit);
+$('session-form').addEventListener('submit', onSessionSubmit);
 window.addEventListener('hashchange', showPage);
+$('session-date').value = today();
 showPage();
-renderStudents();
+render();
