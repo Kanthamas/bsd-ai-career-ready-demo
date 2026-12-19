@@ -76,9 +76,9 @@ function card(title, detail, ...extra) {
   return li;
 }
 
-// ชั่วโมงสำหรับแสดงผล: นาที → ชั่วโมง ทศนิยม 1 ตำแหน่ง (390 → "6.5")
+// ชั่วโมงสำหรับแสดงผล: นาที → ชั่วโมง
 function formatHours(minutes) {
-  return (minutes / 60).toFixed(1);
+  return Math.round(minutes / 60);
 }
 
 const dayLabel = new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -101,7 +101,7 @@ function studentCard(student) {
   const left = remainingMinutes(student, sessions);
   const hours = element('p', 'meta', `เหลือ ${formatHours(left)} ชม. จาก ${student.packageHours} ชม.`);
   const extra = left === 0 ? [hours, element('span', 'badge', 'แพ็กเกจหมด')] : [hours];
-  return card(student.nickname, `${student.subject} · ${student.rate} บาท/ชม.`, ...extra);
+  return card(student.nickname, `${student.subject} · ${student.rate.toLocaleString('th-TH')} บาท/ชม.`, ...extra);
 }
 
 function renderStudents() {
