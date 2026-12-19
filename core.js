@@ -237,6 +237,11 @@ export function monthSummary(sessions, students, today) {
   return { minutes, baht: Math.round(bahtMinutes / 60) };
 }
 
+// ชั่วโมงสำหรับแสดงผล: นาที → ชั่วโมง ทศนิยม 1 ตำแหน่ง (390 → "6.5") · ห้ามปัดเป็นชั่วโมงเต็ม
+export function formatHours(minutes) {
+  return (minutes / 60).toFixed(1);
+}
+
 function isStoredSession(s) {
   if (s === null || typeof s !== 'object') return false;
   const start = minutesOf(s.start);
