@@ -39,3 +39,18 @@ test('ปัดเป็นบาทเต็มครั้งเดียว�
 test('ยังไม่มี session ที่สอนแล้ว ได้ 0', () => {
   assert.deepEqual(monthSummary([], students, today), { minutes: 0, baht: 0 });
 });
+
+test('กรณีขอบข้ามเดือน: session ที่สอนแล้ววันที่ 30 พ.ย. ไม่นับในรายได้ ธ.ค.', () => {
+  const sessions = [
+    session('t0', 's1', '2026-11-30T16:00', '2026-11-30T17:30', true), // เดือนก่อน
+    session('t1', 's1', '2026-12-01T00:00', '2026-12-01T01:30', true), // วันแรกของเดือน
+    session('t2', 's1', '2026-12-09T16:00', '2026-12-09T18:00', true),
+  ];
+  assert.deepEqual(monthSummary(sessions, students, today), { minutes: 210, baht: 1050 });
+});
+
+test('กรณีขอบข้ามเดือน: วันสุดท้ายของเดือน นับในเดือนนั้น', () => {
+  const sessions = [session('t1', 's1', '2026-12-31T22:00', '2026-12-31T23:30', true)];
+  assert.deepEqual(monthSummary(sessions, students, '2026-12-31'), { minutes: 90, baht: 450 });
+  assert.deepEqual(monthSummary(sessions, students, '2027-01-01'), { minutes: 0, baht: 0 });
+});
