@@ -101,7 +101,7 @@ function studentCard(student) {
   const left = remainingMinutes(student, sessions);
   const hours = element('p', 'meta', `เหลือ ${formatHours(left)} ชม. จาก ${student.packageHours} ชม.`);
   const extra = left === 0 ? [hours, element('span', 'badge', 'แพ็กเกจหมด')] : [hours];
-  return card(student.nickname, `${student.subject} · ${student.rate} บาท/ชม.`, ...extra);
+  return card(student.nickname, `${student.subject} · ${student.rate.toLocaleString('th-TH')} บาท/ชม.`, ...extra);
 }
 
 function renderStudents() {
