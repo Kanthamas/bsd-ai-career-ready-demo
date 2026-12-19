@@ -206,9 +206,17 @@ function durationMinutes(session) {
   return minutesOf(session.end) - minutesOf(session.start);
 }
 
-// ติ๊กหรือติ๊กออกว่าสอนแล้ว · คืนรายการใหม่ ไม่แก้รายการเดิม
-export function setDone(sessions, id, done) {
-  if (!sessions.some((s) => s.id === id)) return { ok: false, error: 'ไม่พบ session นี้' };
+// session เริ่มแล้วหรือยัง · now คือเวลาตอนนี้แบบ "2026-12-19T15:00" ส่งเข้ามา เพื่อให้ทดสอบได้
+export function hasStarted(session, now) {
+  return minutesOf(session.start) <= minutesOf(now);
+}
+
+// ติ๊กหรือติ๊กออกว่าสอนแล้ว · ติ๊กได้เมื่อถึงเวลาเริ่ม ติ๊กออกได้เสมอ (ARCHITECTURE.md)
+// คืนรายการใหม่ ไม่แก้รายการเดิม
+export function setDone(sessions, id, done, now) {
+  const session = sessions.find((s) => s.id === id);
+  if (!session) return { ok: false, error: 'ไม่พบ session นี้' };
+  if (done && !hasStarted(session, now)) return { ok: false, error: 'ติ๊กได้เมื่อถึงเวลาเริ่ม' };
   return { ok: true, value: sessions.map((s) => (s.id === id ? { ...s, done } : s)) };
 }
 
