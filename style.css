@@ -113,6 +113,12 @@ button {
   font-weight: 700;
 }
 
+#summary-month { margin-bottom: .75rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; margin: 0 0 1rem; }
+.stat { border: 1px solid var(--line); border-radius: .75rem; padding: 1rem 1.25rem; }
+.stat dt { font-weight: 600; }
+.stat dd { margin: .25rem 0 0; font-size: 2rem; font-weight: 700; line-height: 1.3; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

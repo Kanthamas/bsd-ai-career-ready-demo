@@ -8,6 +8,7 @@ import {
   parseStoredSessions,
   setDone,
   remainingMinutes,
+  monthSummary,
 } from './core.js';
 
 const STUDENTS_KEY = 'tutor-students';
@@ -80,6 +81,7 @@ function formatHours(minutes) {
 }
 
 const dayLabel = new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numeric', month: 'short' });
+const monthLabel = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' });
 
 function sessionCard(session) {
   const student = students.find((s) => s.id === session.studentId);
@@ -122,12 +124,21 @@ function renderHome() {
     : 'ยังไม่มี session สัปดาห์นี้ เพิ่มนักเรียนก่อน แล้วเพิ่ม session';
 }
 
+function renderSummary() {
+  const summary = monthSummary(sessions, students, today());
+  $('summary-month').textContent = monthLabel.format(new Date(`${today()}T00:00`));
+  $('summary-hours').textContent = `${formatHours(summary.minutes)} ชม.`;
+  $('summary-income').textContent = `${summary.baht.toLocaleString('th-TH')} บาท`;
+  $('summary-empty').hidden = summary.minutes > 0;
+}
+
 function render() {
   $('load-error').hidden = !blocked;
   $('load-error').textContent = blocked;
   for (const form of document.querySelectorAll('form')) form.querySelector('button').disabled = Boolean(blocked);
   renderStudents();
   renderHome();
+  renderSummary();
 }
 
 // ข้อความเตือนใต้แต่ละช่อง · prefix คือคำนำหน้า id ของช่องในฟอร์มนั้น
