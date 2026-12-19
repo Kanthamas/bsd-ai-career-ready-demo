@@ -9,6 +9,7 @@ import {
   setDone,
   remainingMinutes,
   monthSummary,
+  formatHours,
 } from './core.js';
 
 const STUDENTS_KEY = 'tutor-students';
@@ -74,11 +75,6 @@ function card(title, detail, ...extra) {
   const li = element('li', 'card');
   li.append(element('div', 'name', title), element('p', 'meta', detail), ...extra);
   return li;
-}
-
-// ชั่วโมงสำหรับแสดงผล: นาที → ชั่วโมง
-function formatHours(minutes) {
-  return Math.round(minutes / 60);
 }
 
 const dayLabel = new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numeric', month: 'short' });
