@@ -1,0 +1,17 @@
+# Secrets: keys never go in the repo (docs/rules.md)
+.env
+.env.*
+!.env.example
+
+# Vercel's local link to the project
+.vercel
+
+# Local AI tool settings
+.claude/settings.local.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Dependencies (Stretch only)
+node_modules/
