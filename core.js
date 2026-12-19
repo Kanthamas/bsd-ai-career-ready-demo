@@ -60,10 +60,15 @@ export function parseStudentFields(input) {
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: fields };
 }
 
-// id ถัดไป: s1, s2, … ต่อจากเลขที่มากที่สุด
+// id ถัดไป: ตัวอักษรนำหน้า + เลขต่อจากเลขที่มากที่สุด (s1, s2, … หรือ t1, t2, …)
+function nextId(items, prefix) {
+  const pattern = new RegExp(`^${prefix}(\\d+)$`);
+  const numbers = items.map((item) => pattern.exec(item.id)).filter(Boolean).map((m) => Number(m[1]));
+  return `${prefix}${Math.max(0, ...numbers) + 1}`;
+}
+
 export function nextStudentId(students) {
-  const numbers = students.map((s) => /^s(\d+)$/.exec(s.id)).filter(Boolean).map((m) => Number(m[1]));
-  return `s${Math.max(0, ...numbers) + 1}`;
+  return nextId(students, 's');
 }
 
 // เพิ่มนักเรียน: คืนรายการใหม่ ไม่แก้รายการเดิม (เกณฑ์ข้อ 1)
@@ -94,9 +99,122 @@ function parseJson(raw) {
 }
 
 // อ่านข้อมูลที่เก็บไว้ (ทางเข้าของข้อมูลจากนอกแอป): ตรวจครั้งเดียวตรงนี้
-export function parseStoredStudents(raw) {
+function parseStoredList(raw, isValid, error) {
   if (raw === null) return { ok: true, value: [] };
   const json = parseJson(raw);
-  const valid = json.ok && Array.isArray(json.value) && json.value.every(isStoredStudent);
-  return valid ? { ok: true, value: json.value } : { ok: false, error: 'ข้อมูลนักเรียนที่เก็บไว้อ่านไม่ได้' };
+  const valid = json.ok && Array.isArray(json.value) && json.value.every(isValid);
+  return valid ? { ok: true, value: json.value } : { ok: false, error };
+}
+
+export function parseStoredStudents(raw) {
+  return parseStoredList(raw, isStoredStudent, 'ข้อมูลนักเรียนที่เก็บไว้อ่านไม่ได้');
+}
+
+// ---------- session ----------
+// เก็บแค่ start และ end เป็นข้อความ "2026-12-12T16:00" (rules.md S2: ห้ามเก็บระยะเวลา)
+// เวลาเทียบกันเป็นนาที (จำนวนเต็ม) จึงไม่มีทศนิยมคลาดเคลื่อน
+
+const SESSION_MESSAGES = {
+  studentId: 'เลือกนักเรียน',
+  date: 'ใส่วันที่',
+  start: 'ใส่เวลาเริ่ม',
+  end: 'ใส่เวลาจบ',
+  endAfterStart: 'ใส่เวลาจบให้หลังเวลาเริ่ม',
+};
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const MINUTES_PER_DAY = 24 * 60;
+
+// วันที่ → จำนวนวันนับจาก 1970-01-01 หรือ null ถ้าไม่มีวันนั้นจริง (เช่น 30 ก.พ.)
+function dayNumber(date) {
+  const m = DATE.exec(date);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const utc = new Date(Date.UTC(y, mo - 1, d));
+  const real = utc.getUTCFullYear() === y && utc.getUTCMonth() === mo - 1 && utc.getUTCDate() === d;
+  return real ? utc.getTime() / 86400000 : null;
+}
+
+// เวลา "16:30" → 990 นาทีหลังเที่ยงคืน หรือ null
+function minuteOfDay(time) {
+  const m = TIME.exec(time);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+// "2026-12-12T16:00" → นาทีนับจาก 1970-01-01 หรือ null
+function minutesOf(dateTime) {
+  const [date, time, extra] = String(dateTime).split('T');
+  const day = dayNumber(date);
+  const minute = minuteOfDay(time ?? '');
+  return day === null || minute === null || extra !== undefined ? null : day * MINUTES_PER_DAY + minute;
+}
+
+function checkSessionFields(students, input) {
+  const errors = {};
+  if (!students.some((s) => s.id === input.studentId)) errors.studentId = SESSION_MESSAGES.studentId;
+  if (dayNumber(text(input.date)) === null) errors.date = SESSION_MESSAGES.date;
+  const start = minuteOfDay(text(input.start));
+  const end = minuteOfDay(text(input.end));
+  if (start === null) errors.start = SESSION_MESSAGES.start;
+  if (end === null) errors.end = SESSION_MESSAGES.end;
+  else if (start !== null && end <= start) errors.end = SESSION_MESSAGES.endAfterStart;
+  return errors;
+}
+
+// ชนกันเมื่อช่วงเวลาซ้อนกันจริง · ต่อกันพอดี (จบ 17:30 เริ่ม 17:30) ไม่นับว่าชน
+function overlaps(a, b) {
+  return minutesOf(a.start) < minutesOf(b.end) && minutesOf(b.start) < minutesOf(a.end);
+}
+
+function clashMessage(session, students) {
+  const student = students.find((s) => s.id === session.studentId);
+  const name = student ? student.nickname : 'นักเรียนที่ถูกลบ';
+  return `เวลานี้ชนกับ session ของ${name} ${session.start.slice(11)}–${session.end.slice(11)}`;
+}
+
+// เพิ่ม session: ไม่บันทึกถ้ากรอกผิดหรือเวลาชน (เกณฑ์ข้อ 2) · คืนรายการใหม่ ไม่แก้รายการเดิม
+export function addSession(sessions, students, input) {
+  const errors = checkSessionFields(students, input);
+  if (Object.keys(errors).length) return { ok: false, errors };
+  const date = text(input.date);
+  const session = {
+    id: nextId(sessions, 't'),
+    studentId: input.studentId,
+    start: `${date}T${text(input.start)}`,
+    end: `${date}T${text(input.end)}`,
+    done: false,
+  };
+  const clash = sessions.find((other) => overlaps(session, other));
+  if (clash) return { ok: false, errors: { clash: clashMessage(clash, students) } };
+  return { ok: true, value: [...sessions, session] };
+}
+
+// session ในสัปดาห์ของวันนี้ (จันทร์ถึงอาทิตย์) เรียงตามเวลาเริ่ม · วันนี้ส่งเข้ามา เพื่อให้ทดสอบได้
+export function sessionsInWeek(sessions, today) {
+  const day = dayNumber(today);
+  const monday = day - ((day + 3) % 7); // 1970-01-01 เป็นวันพฤหัส
+  const from = monday * MINUTES_PER_DAY;
+  const to = from + 7 * MINUTES_PER_DAY;
+  return sessions
+    .filter((s) => minutesOf(s.start) >= from && minutesOf(s.start) < to)
+    .sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+}
+
+function isStoredSession(s) {
+  if (s === null || typeof s !== 'object') return false;
+  const start = minutesOf(s.start);
+  const end = minutesOf(s.end);
+  return (
+    typeof s.id === 'string' &&
+    typeof s.studentId === 'string' &&
+    typeof s.done === 'boolean' &&
+    start !== null &&
+    end !== null &&
+    end > start
+  );
+}
+
+export function parseStoredSessions(raw) {
+  return parseStoredList(raw, isStoredSession, 'ข้อมูล session ที่เก็บไว้อ่านไม่ได้');
 }
