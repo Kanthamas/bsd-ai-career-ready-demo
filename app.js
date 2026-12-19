@@ -51,6 +51,7 @@ function today() {
 let students = [];
 let sessions = [];
 let blocked = ''; // ถ้าอ่านข้อมูลเดิมไม่ได้ ห้ามบันทึกทับ
+const justSaved = new Set(); // id ของฟอร์มที่เพิ่งบันทึก: ปิดปุ่มไว้จนกว่าจะเริ่มกรอกรายการถัดไป กันกดซ้ำ
 
 // --- วาดหน้าจอ ---
 function showPage() {
@@ -132,10 +133,16 @@ function renderSummary() {
   $('summary-empty').hidden = summary.minutes > 0;
 }
 
+function renderButtons() {
+  for (const form of document.querySelectorAll('form')) {
+    form.querySelector('button').disabled = Boolean(blocked) || justSaved.has(form.id);
+  }
+}
+
 function render() {
   $('load-error').hidden = !blocked;
   $('load-error').textContent = blocked;
-  for (const form of document.querySelectorAll('form')) form.querySelector('button').disabled = Boolean(blocked);
+  renderButtons();
   renderStudents();
   renderHome();
   renderSummary();
@@ -172,6 +179,7 @@ function onStudentSubmit(event) {
   const saved = writeStorage(STUDENTS_KEY, students);
   $('save-status').textContent = saved.ok ? `เพิ่ม${students.at(-1).nickname}แล้ว` : saved.error;
   event.target.reset();
+  justSaved.add(event.target.id);
   render();
 }
 
@@ -192,6 +200,7 @@ function onSessionSubmit(event) {
   $('session-status').textContent = saved.ok ? 'เพิ่ม session แล้ว' : saved.error;
   event.target.reset();
   $('session-date').value = today();
+  justSaved.add(event.target.id);
   render();
 }
 
@@ -220,6 +229,12 @@ if (failed.length) blocked = `${failed.join(' · ')} จึงยังไม่
 
 $('student-form').addEventListener('submit', onStudentSubmit);
 $('session-form').addEventListener('submit', onSessionSubmit);
+for (const form of document.querySelectorAll('form')) {
+  form.addEventListener('input', () => {
+    justSaved.delete(form.id);
+    renderButtons();
+  });
+}
 $('session-list').addEventListener('change', onDoneChange);
 window.addEventListener('hashchange', showPage);
 $('session-date').value = today();

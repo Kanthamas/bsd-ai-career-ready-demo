@@ -74,6 +74,7 @@ button {
   color: #FFFFFF;
   cursor: pointer;
 }
+button:disabled { opacity: .55; cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 .error {
