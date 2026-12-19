@@ -1,0 +1,41 @@
+// test ของรายได้เดือนนี้ (เสร็จเมื่อ… ข้อ 4) · รัน: node --test
+// ข้อมูลทั้งหมดสมมติ · วันนี้: เสาร์ 12 ธ.ค. 2026
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { monthSummary } from '../core.js';
+
+const students = [
+  { id: 's1', nickname: 'น้องเอ', subject: 'คณิต ม.2', rate: 300, packageHours: 10 },
+  { id: 's2', nickname: 'น้องบี', subject: 'อังกฤษ ป.6', rate: 250, packageHours: 8 },
+];
+const session = (id, studentId, start, end, done) => ({ id, studentId, start, end, done });
+const today = '2026-12-12';
+
+test('เกณฑ์ข้อ 4: รายได้เดือนนี้นับเฉพาะ session ที่สอนแล้ว', () => {
+  const sessions = [
+    session('t1', 's1', '2026-12-12T16:00', '2026-12-12T17:30', true), // 1.5 ชม.
+    session('t2', 's1', '2026-12-09T16:00', '2026-12-09T18:00', true), // 2 ชม.
+    session('t3', 's1', '2026-12-05T16:00', '2026-12-05T17:30', false), // ยังไม่สอน
+  ];
+  assert.deepEqual(monthSummary(sessions, students, today), { minutes: 210, baht: 1050 });
+});
+
+test('นักเรียนแต่ละคนใช้ราคาของตัวเอง', () => {
+  const sessions = [
+    session('t1', 's1', '2026-12-02T16:00', '2026-12-02T17:00', true), // 300
+    session('t2', 's2', '2026-12-03T16:00', '2026-12-03T18:00', true), // 500
+  ];
+  assert.deepEqual(monthSummary(sessions, students, today), { minutes: 180, baht: 800 });
+});
+
+test('ปัดเป็นบาทเต็มครั้งเดียวตอนท้าย (416.67 → 417 ไม่ใช่ 208 + 208)', () => {
+  const sessions = [
+    session('t1', 's2', '2026-12-02T16:00', '2026-12-02T16:50', true),
+    session('t2', 's2', '2026-12-03T16:00', '2026-12-03T16:50', true),
+  ];
+  assert.equal(monthSummary(sessions, students, today).baht, 417);
+});
+
+test('ยังไม่มี session ที่สอนแล้ว ได้ 0', () => {
+  assert.deepEqual(monthSummary([], students, today), { minutes: 0, baht: 0 });
+});
