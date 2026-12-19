@@ -103,6 +103,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   padding-right: .75rem;
   cursor: pointer;
 }
+.done:has(input:disabled) { cursor: not-allowed; }
 .done input { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: var(--blue); }
 /* ป้ายสถานะ: ขอบอย่างเดียว ไม่ใช่ปุ่ม */
 .badge {

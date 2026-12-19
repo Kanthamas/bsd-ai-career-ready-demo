@@ -8,6 +8,7 @@ import {
   parseStoredSessions,
   setDone,
   remainingMinutes,
+  hasStarted,
   monthSummary,
   formatHours,
 } from './core.js';
@@ -42,10 +43,19 @@ function load(key, parse) {
   return raw.ok ? parse(raw.value) : raw;
 }
 
-// วันนี้ตามนาฬิกาของเครื่อง เป็น "2026-12-12"
-function today() {
+// เวลาตอนนี้ตามนาฬิกาของเครื่อง เป็น "2026-12-12T15:00"
+function now() {
   const d = new Date();
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  const [date, time] = [
+    [d.getFullYear(), d.getMonth() + 1, d.getDate()],
+    [d.getHours(), d.getMinutes()],
+  ].map((parts) => parts.map((n) => String(n).padStart(2, '0')));
+  return `${date.join('-')}T${time.join(':')}`;
+}
+
+// วันนี้ เป็น "2026-12-12"
+function today() {
+  return now().slice(0, 10);
 }
 
 // --- สถานะของหน้า ---
@@ -88,9 +98,11 @@ function sessionCard(session) {
   box.type = 'checkbox';
   box.checked = session.done;
   box.dataset.id = session.id;
-  box.disabled = Boolean(blocked);
+  const notYet = !session.done && !hasStarted(session, now());
+  box.disabled = Boolean(blocked) || notYet;
   done.append(box, ' สอนแล้ว');
-  return card(student ? student.nickname : 'นักเรียนที่ถูกลบ', `${day} · ${session.start.slice(11)}–${session.end.slice(11)}`, done);
+  const hint = notYet ? [element('p', 'meta', 'ติ๊กได้เมื่อถึงเวลาเริ่ม')] : [];
+  return card(student ? student.nickname : 'นักเรียนที่ถูกลบ', `${day} · ${session.start.slice(11)}–${session.end.slice(11)}`, done, ...hint);
 }
 
 function studentCard(student) {
@@ -203,7 +215,7 @@ function onSessionSubmit(event) {
 function onDoneChange(event) {
   const box = event.target;
   if (blocked || box.type !== 'checkbox') return;
-  const result = setDone(sessions, box.dataset.id, box.checked);
+  const result = setDone(sessions, box.dataset.id, box.checked, now());
   if (!result.ok) {
     box.checked = !box.checked;
     $('session-status').textContent = result.error;
@@ -233,6 +245,7 @@ for (const form of document.querySelectorAll('form')) {
 }
 $('session-list').addEventListener('change', onDoneChange);
 window.addEventListener('hashchange', showPage);
+setInterval(renderHome, 60 * 1000); // เปิดหน้าค้างไว้ ช่องติ๊กจะใช้ได้เองเมื่อถึงเวลาเริ่ม
 $('session-date').value = today();
 showPage();
 render();
