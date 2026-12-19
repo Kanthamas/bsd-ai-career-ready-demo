@@ -220,11 +220,13 @@ export function remainingMinutes(student, sessions) {
   return Math.max(0, student.packageHours * 60 - taught);
 }
 
-// สรุปเดือนนี้: ชั่วโมงที่สอนแล้ว (นาที) และรายได้ (บาท) จาก session ที่สอนแล้ว ตั้งแต่วันที่ 1 ของเดือนจนถึงวันนี้ (เกณฑ์ข้อ 4)
+// สรุปเดือนนี้: ชั่วโมงที่สอนแล้ว (นาที) และรายได้ (บาท) จาก session ที่สอนแล้วและเริ่มในเดือนนี้ (เกณฑ์ข้อ 4, ARCHITECTURE.md)
 // รายได้รวมเป็น "บาท × นาที" ก่อน แล้วปัดเป็นบาทเต็มครั้งเดียวตอนท้าย (ARCHITECTURE.md)
 export function monthSummary(sessions, students, today) {
+  const [year, month] = today.split('-').map(Number);
+  const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
   const from = dayNumber(`${today.slice(0, 8)}01`) * MINUTES_PER_DAY;
-  const until = (dayNumber(today) + 1) * MINUTES_PER_DAY;
+  const until = dayNumber(nextMonth) * MINUTES_PER_DAY;
   const counted = sessions.filter((s) => s.done && minutesOf(s.start) >= from && minutesOf(s.start) < until);
   let minutes = 0;
   let bahtMinutes = 0;
