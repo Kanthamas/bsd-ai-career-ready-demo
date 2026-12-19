@@ -3,9 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>กำลังสร้าง</title>
+<title>ตารางติว</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
 </head>
 <body>
-<p>โปรเจกต์นี้กำลังสร้าง หน้านี้มีไว้ให้ Vercel deploy ได้ตั้งแต่วันแรก</p>
+<header class="top">
+  <h1>ตารางติว</h1>
+  <p class="note">ตัวอย่าง: ชื่อและข้อมูลทั้งหมดสมมติ</p>
+</header>
+
+<nav class="tabs" aria-label="หน้าในแอป">
+  <a href="#home">หน้าหลัก</a>
+  <a href="#students">นักเรียน</a>
+  <a href="#summary">สรุป</a>
+</nav>
+
+<main>
+  <section id="home" aria-labelledby="home-title">
+    <h2 id="home-title">หน้าหลัก</h2>
+    <p class="empty">ยังไม่มี session สัปดาห์นี้ เพิ่มนักเรียนก่อน แล้วเพิ่ม session</p>
+  </section>
+
+  <section id="students" aria-labelledby="students-title" hidden>
+    <h2 id="students-title">นักเรียน</h2>
+    <p id="load-error" class="error" role="alert" hidden></p>
+
+    <form id="student-form" novalidate>
+      <div class="field">
+        <label for="nickname">ชื่อเล่น</label>
+        <input id="nickname" name="nickname" autocomplete="off" maxlength="30" aria-describedby="nickname-error">
+        <p id="nickname-error" class="error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="subject">วิชา</label>
+        <input id="subject" name="subject" autocomplete="off" aria-describedby="subject-error">
+        <p id="subject-error" class="error" hidden></p>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="rate">ราคาต่อชั่วโมง (บาท)</label>
+          <input id="rate" name="rate" inputmode="numeric" aria-describedby="rate-error">
+          <p id="rate-error" class="error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="packageHours">ชั่วโมงในแพ็กเกจ</label>
+          <input id="packageHours" name="packageHours" inputmode="decimal" aria-describedby="packageHours-error">
+          <p id="packageHours-error" class="error" hidden></p>
+        </div>
+      </div>
+      <button type="submit">เพิ่มนักเรียน</button>
+      <p id="save-status" class="status" role="status"></p>
+    </form>
+
+    <h3>รายชื่อนักเรียน</h3>
+    <p id="students-empty" class="empty">ยังไม่มีนักเรียน เพิ่มคนแรกจากฟอร์มด้านบน</p>
+    <ul id="student-list" class="cards"></ul>
+  </section>
+
+  <section id="summary" aria-labelledby="summary-title" hidden>
+    <h2 id="summary-title">สรุป</h2>
+    <p class="empty">ยังไม่มี session ที่สอนแล้วในเดือนนี้</p>
+  </section>
+</main>
 </body>
 </html>
