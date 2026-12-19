@@ -54,3 +54,19 @@ test('กรณีขอบข้ามเดือน: วันสุดท้
   assert.deepEqual(monthSummary(sessions, students, '2026-12-31'), { minutes: 90, baht: 450 });
   assert.deepEqual(monthSummary(sessions, students, '2027-01-01'), { minutes: 0, baht: 0 });
 });
+
+test('นับทั้งเดือนตามสูตร: session ที่สอนแล้วหลังวันนี้แต่ยังในเดือนนี้ ก็นับ', () => {
+  const sessions = [
+    session('t1', 's1', '2026-12-19T15:00', '2026-12-19T17:30', true), // วันนี้ 2.5 ชม. × 300
+    session('t2', 's2', '2026-12-20T09:00', '2026-12-20T10:00', true), // พรุ่งนี้ 1 ชม. × 250
+  ];
+  assert.deepEqual(monthSummary(sessions, students, '2026-12-19'), { minutes: 210, baht: 1000 });
+});
+
+test('กรณีขอบ: เที่ยงคืนวันที่ 1 ของเดือนหน้า ไม่นับในเดือนนี้', () => {
+  const sessions = [
+    session('t1', 's1', '2026-11-30T22:00', '2026-11-30T23:00', true), // วันสุดท้ายของ พ.ย.
+    session('t2', 's1', '2026-12-01T00:00', '2026-12-01T01:00', true), // เที่ยงคืนพอดี เดือนหน้า
+  ];
+  assert.deepEqual(monthSummary(sessions, students, '2026-11-20'), { minutes: 60, baht: 300 });
+});
